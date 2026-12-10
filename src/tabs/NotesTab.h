@@ -23,6 +23,8 @@ signals:
     void newNoteRequested();
     void noteVisibilityToggled(qint64 id, bool visible);
     void deleteNoteRequested(qint64 id);
+    void showAllRequested();
+    void hideAllRequested();
     void quitRequested();
 
 private:

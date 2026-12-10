@@ -30,6 +30,8 @@ signals:
     void newNoteRequested();
     void noteVisibilityToggled(qint64 id, bool visible);
     void deleteNoteRequested(qint64 id);
+    void showAllNotesRequested();
+    void hideAllNotesRequested();
     void restoreNoteRequested(qint64 id);
     void purgeNoteRequested(qint64 id);
     void purgeAllRequested();

@@ -34,11 +34,20 @@ NotesTab::NotesTab(QWidget *parent)
     auto *add = UiHelpers::makeCardButton(QStringLiteral("+  ")
                                           + I18n::t(QStringLiteral("new_note")));
     connect(add, &QPushButton::clicked, this, &NotesTab::newNoteRequested);
+    auto *showAll = UiHelpers::makeCardButton(I18n::t(QStringLiteral("notes.show_all")));
+    showAll->setIcon(
+        UiHelpers::menuIcon(QStringLiteral("view-visible"), QStringLiteral("view-restore")));
+    connect(showAll, &QPushButton::clicked, this, &NotesTab::showAllRequested);
+    auto *hideAll = UiHelpers::makeCardButton(I18n::t(QStringLiteral("notes.hide_all")));
+    hideAll->setIcon(UiHelpers::menuIcon(QStringLiteral("view-hidden")));
+    connect(hideAll, &QPushButton::clicked, this, &NotesTab::hideAllRequested);
     m_quit = UiHelpers::makeCardButton(I18n::t(QStringLiteral("app.quit")));
     connect(m_quit, &QPushButton::clicked, this, &NotesTab::quitRequested);
     head->addWidget(title);
     head->addStretch();
     head->addWidget(add);
+    head->addWidget(showAll);
+    head->addWidget(hideAll);
     head->addWidget(m_quit);
     root->addLayout(head);
     updateQuitButton();
@@ -106,8 +115,23 @@ void NotesTab::refresh()
         sn->setAlignment(Qt::AlignTop | Qt::AlignLeft);
 
         auto *buttons = new QHBoxLayout;
-        auto *vis = UiHelpers::makeCardButton(n.visible ? I18n::t(QStringLiteral("hide"))
-                                                        : I18n::t(QStringLiteral("show")));
+        // Both actions are icon-only (the label becomes the tooltip), like the
+        // trash button: a visible note offers the crossed-out eye ("hide"),
+        // a hidden one the plain eye ("show"). A theme without those icons
+        // falls back to the text.
+        auto *vis = UiHelpers::makeCardButton(QString());
+        const QString visLabel =
+            n.visible ? I18n::t(QStringLiteral("hide")) : I18n::t(QStringLiteral("show"));
+        const QIcon eye = n.visible
+                              ? UiHelpers::menuIcon(QStringLiteral("view-hidden"),
+                                                    QStringLiteral("view-conceal"))
+                              : UiHelpers::menuIcon(QStringLiteral("view-visible"));
+        if (eye.isNull()) {
+            vis->setText(visLabel);
+        } else {
+            vis->setIcon(eye);
+            vis->setToolTip(visLabel);
+        }
         // Delete is icon-only: the system trash icon (Breeze), with the label as
         // tooltip; falls back to the text when the style has no icon.
         auto *del = UiHelpers::makeCardButton(QString());
@@ -144,9 +168,11 @@ void NotesTab::refresh()
 void NotesTab::updateQuitButton()
 {
     // The button only hides the hub when "close to system tray" is on (the tray
-    // menu offers the real quit), so reflect that in its label.
+    // menu offers the real quit), so reflect that in its label and icon.
     const bool closeToTray =
         Storage::instance().setting(QStringLiteral("close_to_tray"), QStringLiteral("0")) == QLatin1String("1");
     m_quit->setText(closeToTray ? I18n::t(QStringLiteral("app.close_to_tray"))
                                 : I18n::t(QStringLiteral("app.quit")));
+    m_quit->setIcon(UiHelpers::menuIcon(closeToTray ? QStringLiteral("window-close")
+                                                    : QStringLiteral("application-exit")));
 }

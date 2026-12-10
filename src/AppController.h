@@ -43,6 +43,7 @@ private slots:
     void onNewNote();
     void onVisibilityToggled(qint64 id, bool visible);
     void onDeleteNote(qint64 id);
+    void onDeleteNotePermanently(qint64 id);
     void onRestoreNote(qint64 id);
     void onPurgeNote(qint64 id);
     void onPurgeAll();

@@ -26,6 +26,12 @@ QIcon swatchIcon(const QString &hex);
 /// Multicolor variant for the "Random" entry, which has no single body color.
 QIcon randomSwatchIcon();
 
+/// Icon from the desktop icon theme for the context menus. Breeze provides
+/// every name used by the note and tray menus; \a fallback covers themes that
+/// name the same action differently (e.g. "edit-copy" for a duplicate). A
+/// missing icon simply leaves the entry without one.
+QIcon menuIcon(const QString &name, const QString &fallback = QString());
+
 /// Values stored in the "tray_icon" setting.
 inline QString trayIconAuto() { return QStringLiteral("auto"); }
 inline QString trayIconApp() { return QStringLiteral("app"); }

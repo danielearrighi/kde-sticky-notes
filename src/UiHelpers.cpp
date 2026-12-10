@@ -73,6 +73,14 @@ QIcon randomSwatchIcon()
     return QIcon(pm);
 }
 
+QIcon menuIcon(const QString &name, const QString &fallback)
+{
+    const QIcon icon = QIcon::fromTheme(name);
+    if (!icon.isNull() || fallback.isEmpty())
+        return icon;
+    return QIcon::fromTheme(fallback);
+}
+
 QIcon trayIcon(const QString &mode, const QString &path)
 {
     if (mode == trayIconApp())

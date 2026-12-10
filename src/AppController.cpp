@@ -74,6 +74,8 @@ void AppController::start(bool startHidden)
     connect(m_hub, &HubWindow::newNoteRequested, this, &AppController::onNewNote);
     connect(m_hub, &HubWindow::noteVisibilityToggled, this, &AppController::onVisibilityToggled);
     connect(m_hub, &HubWindow::deleteNoteRequested, this, &AppController::onDeleteNote);
+    connect(m_hub, &HubWindow::showAllNotesRequested, this, &AppController::showAllNotes);
+    connect(m_hub, &HubWindow::hideAllNotesRequested, this, &AppController::hideAllNotes);
     connect(m_hub, &HubWindow::restoreNoteRequested, this, &AppController::onRestoreNote);
     connect(m_hub, &HubWindow::purgeNoteRequested, this, &AppController::onPurgeNote);
     connect(m_hub, &HubWindow::purgeAllRequested, this, &AppController::onPurgeAll);
@@ -185,6 +187,8 @@ NoteWindow *AppController::ensureWindow(const Note &note)
         Storage::instance().updateOpacity(id, opacity);
     });
     connect(w, &NoteWindow::deleteRequested, this, &AppController::onDeleteNote);
+    connect(w, &NoteWindow::deletePermanentlyRequested,
+            this, &AppController::onDeleteNotePermanently);
     connect(w, &NoteWindow::hideRequested, this, [this](qint64 id) { onVisibilityToggled(id, false); });
     connect(w, &NoteWindow::newNoteRequested, this, &AppController::onNewNote);
     connect(w, &NoteWindow::duplicateRequested, this, [this](qint64 id) {
@@ -345,6 +349,16 @@ void AppController::onDeleteNote(qint64 id)
             return;
     }
     Storage::instance().softDelete(id);
+    removeWindow(id);
+    if (m_hub)
+        m_hub->refresh();
+}
+
+void AppController::onDeleteNotePermanently(qint64 id)
+{
+    // Only used for an empty note (see NoteWindow::isBodyEmpty()): there is no
+    // content to recover, so skip the trash and the confirmation dialog.
+    Storage::instance().purge(id);
     removeWindow(id);
     if (m_hub)
         m_hub->refresh();
@@ -511,9 +525,17 @@ void AppController::setupTray()
     qApp->installEventFilter(this);
 
     auto *menu = new QMenu(m_hub);
-    QAction *show = menu->addAction(I18n::t(QStringLiteral("app.tray_show")));
+    QAction *newNote = menu->addAction(UiHelpers::menuIcon(QStringLiteral("document-new")),
+                                       I18n::t(QStringLiteral("new_note")));
+    connect(newNote, &QAction::triggered, this, &AppController::onNewNote);
+    menu->addSeparator();
+    QAction *show = menu->addAction(
+        UiHelpers::menuIcon(QStringLiteral("window-restore"), QStringLiteral("view-restore")),
+        I18n::t(QStringLiteral("app.tray_show")));
     connect(show, &QAction::triggered, this, &AppController::showHub);
-    QAction *closeHub = menu->addAction(I18n::t(QStringLiteral("app.tray_close")));
+    QAction *closeHub = menu->addAction(
+        UiHelpers::menuIcon(QStringLiteral("window-close")),
+        I18n::t(QStringLiteral("app.tray_close")));
     connect(closeHub, &QAction::triggered, this, [this] {
         if (m_hub)
             m_hub->hide();
@@ -526,12 +548,17 @@ void AppController::setupTray()
         closeHub->setEnabled(open);
     });
     menu->addSeparator();
-    QAction *showNotes = menu->addAction(I18n::t(QStringLiteral("app.tray_show_notes")));
+    QAction *showNotes = menu->addAction(
+        UiHelpers::menuIcon(QStringLiteral("view-visible"), QStringLiteral("view-restore")),
+        I18n::t(QStringLiteral("notes.show_all")));
     connect(showNotes, &QAction::triggered, this, &AppController::showAllNotes);
-    QAction *hideNotes = menu->addAction(I18n::t(QStringLiteral("app.tray_hide_notes")));
+    QAction *hideNotes = menu->addAction(
+        UiHelpers::menuIcon(QStringLiteral("view-hidden")),
+        I18n::t(QStringLiteral("notes.hide_all")));
     connect(hideNotes, &QAction::triggered, this, &AppController::hideAllNotes);
     menu->addSeparator();
-    QAction *quit = menu->addAction(I18n::t(QStringLiteral("app.quit")));
+    QAction *quit = menu->addAction(UiHelpers::menuIcon(QStringLiteral("application-exit")),
+                                    I18n::t(QStringLiteral("app.quit")));
     connect(quit, &QAction::triggered, this, [] { QApplication::quit(); });
     m_tray->setContextMenu(menu);
 

@@ -16,6 +16,7 @@ class QImage;
 class QPainter;
 class QLabel;
 class QLineEdit;
+class QMenu;
 class QTextEdit;
 class QTimer;
 class QToolButton;
@@ -83,6 +84,10 @@ signals:
     void scrollEdited(qint64 id, int scroll);
     void opacityEdited(qint64 id, int opacity);
     void deleteRequested(qint64 id);
+    /// Emitted instead of deleteRequested() when the note is empty: there is
+    /// nothing to recover, so the caller purges it without going through the
+    /// trash.
+    void deletePermanentlyRequested(qint64 id);
     void hideRequested(qint64 id);
     void newNoteRequested();
     void duplicateRequested(qint64 id);
@@ -183,7 +188,17 @@ private:
     void scheduleSaveContent();
     /// Persists the body immediately (used by the debounced m_saveTimer).
     void saveContent();
-    void buildContextMenu(const QPoint &globalPos);
+    /// True when the body holds neither text nor images. The auto-generated
+    /// default title does not count as content: a note the user has not typed
+    /// into is still "empty" and is deleted permanently instead of being moved
+    /// to the trash.
+    bool isBodyEmpty() const;
+    /// Where the context menu was opened. The body shows the text formatting and
+    /// clipboard sections, the title bar only the note appearance and actions.
+    enum class MenuSource { TitleBar, Body };
+    void buildContextMenu(const QPoint &globalPos, MenuSource source);
+    /// Adds the text formatting and clipboard sections to \a menu (body only).
+    void addFormattingActions(QMenu &menu);
     /// Writes the note as Markdown (title as H1 plus the body) to a .md file
     /// chosen by the user. Embedded images are written to a sidecar
     /// "<name>_files/" folder and linked relatively.

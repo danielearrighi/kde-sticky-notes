@@ -32,6 +32,8 @@ HubWindow::HubWindow(Updater *updater, QWidget *parent)
     connect(m_notes, &NotesTab::newNoteRequested, this, &HubWindow::newNoteRequested);
     connect(m_notes, &NotesTab::noteVisibilityToggled, this, &HubWindow::noteVisibilityToggled);
     connect(m_notes, &NotesTab::deleteNoteRequested, this, &HubWindow::deleteNoteRequested);
+    connect(m_notes, &NotesTab::showAllRequested, this, &HubWindow::showAllNotesRequested);
+    connect(m_notes, &NotesTab::hideAllRequested, this, &HubWindow::hideAllNotesRequested);
     connect(m_notes, &NotesTab::quitRequested, this, &HubWindow::quitRequested);
 
     connect(m_trash, &TrashTab::restoreNoteRequested, this, &HubWindow::restoreNoteRequested);

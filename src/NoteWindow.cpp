@@ -842,18 +842,6 @@ private:
     std::function<void(QPainter &)> m_paintHandler;
 };
 
-/// Icon from the desktop icon theme. Plasma's Breeze theme provides every name
-/// used by the note context menu; \a fallback covers themes that name the same
-/// action differently (e.g. "edit-copy" for a duplicate). A missing icon simply
-/// leaves the entry without one, as before.
-QIcon menuIcon(const QString &name, const QString &fallback = QString())
-{
-    const QIcon icon = QIcon::fromTheme(name);
-    if (!icon.isNull() || fallback.isEmpty())
-        return icon;
-    return QIcon::fromTheme(fallback);
-}
-
 /// Recolours a monochrome theme icon with \a color, keeping the device pixel
 /// ratio. Breeze follows the desktop icon theme (which can be light while the
 /// note title bar stays pastel), so the lock glyph is tinted with the theme's
@@ -1146,7 +1134,7 @@ NoteWindow::NoteWindow(const Note &note, QWidget *parent)
             scheduleSaveContent();
     });
     connect(m_body, &QTextEdit::customContextMenuRequested, this, [this](const QPoint &p) {
-        buildContextMenu(m_body->mapToGlobal(p));
+        buildContextMenu(m_body->mapToGlobal(p), MenuSource::Body);
     });
     connect(m_titleEdit, &QLineEdit::editingFinished, this, &NoteWindow::commitTitleEdit);
     connect(m_collapseButton, &QToolButton::clicked, this, &NoteWindow::toggleCollapse);
@@ -1850,6 +1838,24 @@ void NoteWindow::flushPendingSave()
     saveContent();
 }
 
+bool NoteWindow::isBodyEmpty() const
+{
+    if (!m_body)
+        return true;
+    const QTextDocument *doc = m_body->document();
+    if (!doc->toPlainText().trimmed().isEmpty())
+        return false;
+    // An image carries no plain text but is content all the same.
+    for (QTextBlock block = doc->begin(); block.isValid(); block = block.next()) {
+        for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
+            const QTextFragment fragment = it.fragment();
+            if (fragment.isValid() && fragment.charFormat().isImageFormat())
+                return false;
+        }
+    }
+    return true;
+}
+
 // --------------------------------------------------------------- images
 
 bool NoteWindow::insertImage(const QImage &sourceImage)
@@ -1960,7 +1966,7 @@ void NoteWindow::applyCollapsedVisuals()
 void NoteWindow::applyLockedState()
 {
     m_lockIcon->setPixmap(tintedIconPixmap(
-        menuIcon(QStringLiteral("object-locked"), QStringLiteral("lock")),
+        UiHelpers::menuIcon(QStringLiteral("object-locked"), QStringLiteral("lock")),
         14, QColor(m_theme.text), devicePixelRatioF()));
     m_lockIcon->setVisible(m_note.locked);
 
@@ -2858,9 +2864,8 @@ void NoteWindow::exportMarkdown()
 
 // -------------------------------------------------------------- menu
 
-void NoteWindow::buildContextMenu(const QPoint &globalPos)
+void NoteWindow::addFormattingActions(QMenu &menu)
 {
-    QMenu menu;
     const QTextCharFormat cur = m_body->currentCharFormat();
 
     // Each section is a QWidgetAction embedding a dimmed title and a horizontal
@@ -2901,7 +2906,7 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
         button->setAutoRaise(true);
         button->setCheckable(checkable);
         button->setChecked(checked);
-        button->setIcon(menuIcon(iconName));
+        button->setIcon(UiHelpers::menuIcon(iconName));
         button->setIconSize(QSize(18, 18));
         button->setFixedSize(26, 26);
         button->setCursor(Qt::PointingHandCursor);
@@ -3036,25 +3041,25 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
     // shortcut here is only displayed in the menu. Cut/copy follow the
     // selection, while paste follows what the clipboard can insert.
     const bool hasSelection = m_body->textCursor().hasSelection();
-    QAction *cut = menu.addAction(menuIcon(QStringLiteral("edit-cut")),
+    QAction *cut = menu.addAction(UiHelpers::menuIcon(QStringLiteral("edit-cut")),
                                   I18n::t(QStringLiteral("cut")));
     cut->setShortcut(QKeySequence::Cut);
     cut->setEnabled(hasSelection);
     connect(cut, &QAction::triggered, m_body, &QTextEdit::cut);
 
-    QAction *copy = menu.addAction(menuIcon(QStringLiteral("edit-copy")),
+    QAction *copy = menu.addAction(UiHelpers::menuIcon(QStringLiteral("edit-copy")),
                                    I18n::t(QStringLiteral("copy")));
     copy->setShortcut(QKeySequence::Copy);
     copy->setEnabled(hasSelection);
     connect(copy, &QAction::triggered, m_body, &QTextEdit::copy);
 
-    QAction *paste = menu.addAction(menuIcon(QStringLiteral("edit-paste")),
+    QAction *paste = menu.addAction(UiHelpers::menuIcon(QStringLiteral("edit-paste")),
                                     I18n::t(QStringLiteral("paste")));
     paste->setShortcut(QKeySequence::Paste);
     paste->setEnabled(m_body->canPaste());
     connect(paste, &QAction::triggered, m_body, &QTextEdit::paste);
 
-    QAction *plainPaste = menu.addAction(menuIcon(QStringLiteral("edit-paste")),
+    QAction *plainPaste = menu.addAction(UiHelpers::menuIcon(QStringLiteral("edit-paste")),
                                          I18n::t(QStringLiteral("paste_plain")));
     plainPaste->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+V")));
     plainPaste->setEnabled(m_body->canPaste());
@@ -3074,7 +3079,7 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
             QString preview = query;
             if (preview.size() > kMaxPreview)
                 preview = preview.left(kMaxPreview - 1) + QStringLiteral("…");
-            QAction *search = menu.addAction(menuIcon(QStringLiteral("edit-find")),
+            QAction *search = menu.addAction(UiHelpers::menuIcon(QStringLiteral("edit-find")),
                                              I18n::t(QStringLiteral("note.search_google")).arg(preview));
             const QUrl url(QStringLiteral("https://www.google.com/search?q=")
                            + QString::fromLatin1(QUrl::toPercentEncoding(query)));
@@ -3083,11 +3088,22 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
             });
         }
     }
+}
 
-    menu.addSeparator();
+void NoteWindow::buildContextMenu(const QPoint &globalPos, MenuSource source)
+{
+    QMenu menu;
+
+    // Text formatting and the clipboard entries act on the body's text
+    // cursor: they have no meaning on the title bar, whose menu skips
+    // straight to the note appearance and actions.
+    if (source == MenuSource::Body) {
+        addFormattingActions(menu);
+        menu.addSeparator();
+    }
 
     // Appearance of the note.
-    QMenu *colors = menu.addMenu(menuIcon(QStringLiteral("format-fill-color")),
+    QMenu *colors = menu.addMenu(UiHelpers::menuIcon(QStringLiteral("format-fill-color")),
                                  I18n::t(QStringLiteral("note.color")));
     for (const Theme &t : Storage::instance().themes()) {
         QAction *a = colors->addAction(UiHelpers::swatchIcon(t.body), Themes::displayName(t));
@@ -3100,7 +3116,7 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
         });
     }
 
-    QMenu *opacity = menu.addMenu(menuIcon(QStringLiteral("edit-opacity")),
+    QMenu *opacity = menu.addMenu(UiHelpers::menuIcon(QStringLiteral("edit-opacity")),
                                   I18n::t(QStringLiteral("note.opacity")));
     for (int pct = 100; pct >= 10; pct -= 10) {
         QAction *a = opacity->addAction(QStringLiteral("%1%").arg(pct));
@@ -3113,7 +3129,7 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
         });
     }
 
-    QAction *ontop = menu.addAction(menuIcon(QStringLiteral("window-keep-above")),
+    QAction *ontop = menu.addAction(UiHelpers::menuIcon(QStringLiteral("window-keep-above")),
                                     I18n::t(QStringLiteral("note.always_on_top")));
     ontop->setCheckable(true);
     ontop->setChecked(isAlwaysOnTop());
@@ -3123,29 +3139,8 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
         emit layerEdited(m_note.id, layer);
     });
 
-    menu.addSeparator();
-
-    // Actions on the note.
-    QAction *newNote = menu.addAction(menuIcon(QStringLiteral("document-new")),
-                                      I18n::t(QStringLiteral("new_note")));
-    connect(newNote, &QAction::triggered, this, &NoteWindow::newNoteRequested);
-
-    QAction *duplicate = menu.addAction(
-        menuIcon(QStringLiteral("edit-duplicate"), QStringLiteral("edit-copy")),
-        I18n::t(QStringLiteral("note.duplicate")));
-    connect(duplicate, &QAction::triggered, this, [this] { emit duplicateRequested(m_note.id); });
-
-    QAction *exportMd = menu.addAction(
-        menuIcon(QStringLiteral("document-save-as"), QStringLiteral("document-export")),
-        I18n::t(QStringLiteral("note.export_markdown")));
-    // The file dialog is modal: open it once the context menu has closed,
-    // otherwise the menu would stay visible under the dialog.
-    connect(exportMd, &QAction::triggered, this, [this] {
-        QTimer::singleShot(0, this, &NoteWindow::exportMarkdown);
-    });
-
     QAction *lock = menu.addAction(
-        menuIcon(QStringLiteral("object-locked"), QStringLiteral("lock")),
+        UiHelpers::menuIcon(QStringLiteral("object-locked"), QStringLiteral("lock")),
         I18n::t(QStringLiteral("note.lock")));
     lock->setCheckable(true);
     lock->setChecked(m_note.locked);
@@ -3155,21 +3150,56 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
         emit lockedEdited(m_note.id, locked);
     });
 
-    QAction *hide = menu.addAction(menuIcon(QStringLiteral("view-hidden")),
+    menu.addSeparator();
+
+    // Actions on the note.
+    QAction *newNote = menu.addAction(UiHelpers::menuIcon(QStringLiteral("document-new")),
+                                      I18n::t(QStringLiteral("new_note")));
+    connect(newNote, &QAction::triggered, this, &NoteWindow::newNoteRequested);
+
+    QAction *duplicate = menu.addAction(
+        UiHelpers::menuIcon(QStringLiteral("edit-duplicate"), QStringLiteral("edit-copy")),
+        I18n::t(QStringLiteral("note.duplicate")));
+    connect(duplicate, &QAction::triggered, this, [this] { emit duplicateRequested(m_note.id); });
+
+    QAction *exportMd = menu.addAction(
+        UiHelpers::menuIcon(QStringLiteral("document-save-as"), QStringLiteral("document-export")),
+        I18n::t(QStringLiteral("note.export_markdown")));
+    // The file dialog is modal: open it once the context menu has closed,
+    // otherwise the menu would stay visible under the dialog.
+    connect(exportMd, &QAction::triggered, this, [this] {
+        QTimer::singleShot(0, this, &NoteWindow::exportMarkdown);
+    });
+
+    QAction *hide = menu.addAction(UiHelpers::menuIcon(QStringLiteral("view-hidden")),
                                    I18n::t(QStringLiteral("note.hide")));
     connect(hide, &QAction::triggered, this, [this] { emit hideRequested(m_note.id); });
 
     menu.addSeparator();
 
+    // An empty note has nothing worth keeping in the trash: delete it for good
+    // straight away. The menu entry says so, so the action is never ambiguous.
+    const bool emptyNote = isBodyEmpty();
     QAction *remove = menu.addAction(
-        menuIcon(QStringLiteral("user-trash"), QStringLiteral("edit-delete")),
-        I18n::t(QStringLiteral("note.delete_to_trash")));
-    connect(remove, &QAction::triggered, this, [this] { emit deleteRequested(m_note.id); });
+        emptyNote
+            ? UiHelpers::menuIcon(QStringLiteral("edit-delete"))
+            : UiHelpers::menuIcon(QStringLiteral("user-trash"), QStringLiteral("edit-delete")),
+        emptyNote ? I18n::t(QStringLiteral("trash.delete_permanently"))
+                  : I18n::t(QStringLiteral("note.delete_to_trash")));
+    if (emptyNote) {
+        connect(remove, &QAction::triggered, this, [this] {
+            emit deletePermanentlyRequested(m_note.id);
+        });
+    } else {
+        connect(remove, &QAction::triggered, this, [this] {
+            emit deleteRequested(m_note.id);
+        });
+    }
 
     menu.addSeparator();
 
     QAction *settings = menu.addAction(
-        menuIcon(QStringLiteral("settings-configure"), QStringLiteral("configure")),
+        UiHelpers::menuIcon(QStringLiteral("settings-configure"), QStringLiteral("configure")),
         I18n::t(QStringLiteral("note.settings")));
     connect(settings, &QAction::triggered, this, &NoteWindow::settingsRequested);
 
@@ -3179,7 +3209,7 @@ void NoteWindow::buildContextMenu(const QPoint &globalPos)
 void NoteWindow::contextMenuEvent(QContextMenuEvent *event)
 {
     if (titleBarContains(event->pos()))
-        buildContextMenu(event->globalPos());
+        buildContextMenu(event->globalPos(), MenuSource::TitleBar);
     else
         QWidget::contextMenuEvent(event);
 }
