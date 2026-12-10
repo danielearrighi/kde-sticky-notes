@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QEvent>
 #include <QFont>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -75,6 +76,8 @@ InfoTab::InfoTab(Updater *updater, QWidget *parent)
     grid->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
     // Rows grow with the wrapped values (libraries, path) as the window resizes.
     grid->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    m_grid = grid;
+    updateGridLines();
 
     for (int row = 0; row < rows.size(); ++row) {
         const QPair<QString, QString> &pair = rows.at(row);
@@ -129,6 +132,29 @@ InfoTab::InfoTab(Updater *updater, QWidget *parent)
         connect(m_updater, &Updater::installFailed, this, &InfoTab::onInstallFailed);
         connect(m_updater, &Updater::installCancelled, this, &InfoTab::onInstallCancelled);
     }
+}
+
+void InfoTab::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    // The appearance setting restyles the whole app: retune the grid gray.
+    if (event->type() == QEvent::PaletteChange
+        || event->type() == QEvent::ApplicationPaletteChange)
+        updateGridLines();
+}
+
+void InfoTab::updateGridLines()
+{
+    if (!m_grid)
+        return;
+    // QTableView takes the grid color from the style; Breeze resolves it to the
+    // text color, which draws hard black borders on a light theme. An explicit
+    // gray is used instead, darker in the dark appearance so it stays subtle.
+    const bool dark = palette().color(QPalette::Window).lightness() < 128;
+    const QString sheet = QStringLiteral("QTableWidget { gridline-color: %1; }")
+                              .arg(dark ? QStringLiteral("#555555") : QStringLiteral("#b8b8b8"));
+    if (m_grid->styleSheet() != sheet)
+        m_grid->setStyleSheet(sheet);
 }
 
 void InfoTab::checkForUpdates()

@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "Appearance.h"
 #include "I18n.h"
 #include "NoteWindow.h"
 #include "HubWindow.h"
@@ -399,6 +400,8 @@ void AppController::onPurgeAll()
 
 void AppController::onSettingsChanged()
 {
+    // The palette must be in place before applyTheme() recolors the note links.
+    Appearance::applyStored();
     const bool snap = Storage::instance().setting(QStringLiteral("snap"), QStringLiteral("1"))
                       == QLatin1String("1");
     const bool keepOnShowDesktop =
@@ -432,7 +435,9 @@ void AppController::onBackupRestored()
         if (n.visible)
             ensureWindow(n);
 
-    // A backup carries the settings too: follow the restored tray icon.
+    // A backup carries the settings too: follow the restored tray icon and
+    // appearance mode.
+    Appearance::applyStored();
     updateTrayIcon();
 
     if (m_hub)

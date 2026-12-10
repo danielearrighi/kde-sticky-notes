@@ -7,6 +7,7 @@
 #include <QTextStream>
 
 #include "AppController.h"
+#include "Appearance.h"
 #include "I18n.h"
 #include "Platform.h"
 #include "Storage.h"
@@ -71,6 +72,9 @@ int main(int argc, char **argv)
     }
 
     I18n::applyLanguage(Storage::instance().setting(QStringLiteral("language"), QStringLiteral("en")));
+    // Apply the saved appearance before any window is created, otherwise the
+    // hub would be built with the system palette and then restyled.
+    Appearance::applyStored();
 
     QString serverError;
     if (!controller.listenForSecondInstance(&serverError))

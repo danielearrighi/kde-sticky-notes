@@ -48,6 +48,7 @@ private:
     QComboBox *m_language = nullptr;
     QPushButton *m_restart = nullptr;
     QLabel *m_languageHint = nullptr;
+    QComboBox *m_appearance = nullptr;
     QComboBox *m_defaultTheme = nullptr;
     QComboBox *m_defaultLayer = nullptr;
     QSpinBox *m_defaultWidth = nullptr;

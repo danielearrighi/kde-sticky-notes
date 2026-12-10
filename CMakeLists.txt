@@ -23,6 +23,7 @@ qt_add_executable(sticky-notes
     src/main.cpp
     src/Models.h
     src/Storage.h         src/Storage.cpp
+    src/Appearance.h      src/Appearance.cpp
     src/Themes.h          src/Themes.cpp
     src/I18n.h            src/I18n.cpp
     src/Platform.h

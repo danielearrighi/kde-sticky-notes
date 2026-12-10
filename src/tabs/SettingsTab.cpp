@@ -1,5 +1,6 @@
 #include "SettingsTab.h"
 
+#include "Appearance.h"
 #include "I18n.h"
 #include "Storage.h"
 #include "Themes.h"
@@ -203,6 +204,14 @@ void SettingsTab::buildUi()
     langCol->addWidget(m_languageHint);
     form->addRow(I18n::t(QStringLiteral("settings.language")), langCol);
 
+    // App chrome only: "auto" follows the system color scheme, light/dark
+    // override it. Note colors stay in the per-note theme editor below.
+    m_appearance = new QComboBox;
+    m_appearance->addItem(I18n::t(QStringLiteral("settings.appearance_auto")), Appearance::kAuto);
+    m_appearance->addItem(I18n::t(QStringLiteral("settings.appearance_light")), Appearance::kLight);
+    m_appearance->addItem(I18n::t(QStringLiteral("settings.appearance_dark")), Appearance::kDark);
+    form->addRow(I18n::t(QStringLiteral("settings.appearance")), m_appearance);
+
     m_defaultTheme = new QComboBox;
     m_defaultLayer = new QComboBox;
     m_defaultLayer->addItem(I18n::t(QStringLiteral("settings.layer_top")), QStringLiteral("top"));
@@ -361,6 +370,7 @@ void SettingsTab::buildUi()
     // process is about to exit anyway.
     auto persistAll = [this] {
         Storage::instance().setSetting(QStringLiteral("language"), m_language->currentData().toString());
+        Storage::instance().setSetting(QStringLiteral("appearance"), m_appearance->currentData().toString());
         Storage::instance().setSetting(QStringLiteral("default_theme"), m_defaultTheme->currentData().toString());
         Storage::instance().setSetting(QStringLiteral("default_layer"), m_defaultLayer->currentData().toString());
         Storage::instance().setSetting(QStringLiteral("default_width"), QString::number(m_defaultWidth->value()));
@@ -382,6 +392,9 @@ void SettingsTab::buildUi()
     // value would not be saved. activated also covers re-selection.
     connect(m_language, &QComboBox::activated, this, [this, save] {
         save(QStringLiteral("language"), m_language->currentData().toString());
+    });
+    connect(m_appearance, &QComboBox::activated, this, [this, save] {
+        save(QStringLiteral("appearance"), m_appearance->currentData().toString());
     });
     connect(m_defaultTheme, &QComboBox::activated, this, [this, save] {
         save(QStringLiteral("default_theme"), m_defaultTheme->currentData().toString());
@@ -667,6 +680,10 @@ void SettingsTab::loadIntoUi()
             li = m_language->findData(QStringLiteral("en"));
         m_language->setCurrentIndex(li >= 0 ? li : 0);
     }
+
+    const QString appMode = Storage::instance().setting(QStringLiteral("appearance"), Appearance::kAuto);
+    const int appearanceIndex = m_appearance->findData(appMode);
+    m_appearance->setCurrentIndex(appearanceIndex >= 0 ? appearanceIndex : 0);
 
     // themes in the combos
     m_defaultTheme->clear();

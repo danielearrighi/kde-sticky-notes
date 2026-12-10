@@ -4,12 +4,15 @@
 #include "Storage.h"
 #include "UiHelpers.h"
 
+#include <QApplication>
 #include <QFont>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QStyle>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
@@ -30,8 +33,13 @@ TrashTab::TrashTab(QWidget *parent)
     head->addWidget(heading);
     head->addStretch();
     m_restore = UiHelpers::makeCardButton(I18n::t(QStringLiteral("restore")));
+    m_restore->setIcon(UiHelpers::menuIcon(QStringLiteral("edit-undo"),
+                                           QStringLiteral("document-revert")));
     m_purge = UiHelpers::makeCardButton(I18n::t(QStringLiteral("trash.delete_permanently")));
+    m_purge->setIcon(QApplication::style()->standardIcon(QStyle::SP_TrashIcon));
     m_purgeAll = UiHelpers::makeCardButton(I18n::t(QStringLiteral("trash.empty")));
+    m_purgeAll->setIcon(UiHelpers::menuIcon(QStringLiteral("user-trash-full"),
+                                            QStringLiteral("edit-clear-all")));
     head->addWidget(m_restore);
     head->addWidget(m_purge);
     head->addWidget(m_purgeAll);
