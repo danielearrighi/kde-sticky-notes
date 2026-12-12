@@ -33,6 +33,8 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
+#include <QTextLayout>
+#include <QTextOption>
 #include <QVBoxLayout>
 
 namespace
@@ -52,6 +54,31 @@ QFont previewFont(const QFont &base, const QString &family)
     QFont font = base;
     font.setFamily(family);
     return font;
+}
+
+/// Smallest width at which \a text wraps into at most \a lines lines at word
+/// boundaries. Used to force a single long form label onto two lines without a
+/// pixel value that fits only one translation and clips the others.
+int widthForLines(const QFont &font, const QString &text, int lines)
+{
+    const int natural = QFontMetrics(font).horizontalAdvance(text);
+    for (int width = 1; width < natural; ++width) {
+        QTextLayout layout(text, font);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WordWrap);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        int count = 0;
+        for (QTextLine line = layout.createLine(); line.isValid();
+             line = layout.createLine()) {
+            line.setLineWidth(width);
+            ++count;
+        }
+        layout.endLayout();
+        if (count <= lines)
+            return width;
+    }
+    return natural;
 }
 
 /// Draws a font picker row as "family name" (UI font, left) plus a short
@@ -238,6 +265,15 @@ void SettingsTab::buildUi()
     m_confirmDelete = new QCheckBox(I18n::t(QStringLiteral("settings.confirm_delete")));
     m_closeToTray = new QCheckBox(I18n::t(QStringLiteral("settings.close_to_tray")));
     m_closeToTray->setToolTip(I18n::t(QStringLiteral("settings.close_to_tray_tooltip")));
+
+    // What a left click on the tray icon does: open the hub (default) or
+    // show/hide all notes.
+    m_leftClickBehavior = new QComboBox;
+    m_leftClickBehavior->addItem(I18n::t(QStringLiteral("settings.left_click_hub")),
+                                 QStringLiteral("hub"));
+    m_leftClickBehavior->addItem(I18n::t(QStringLiteral("settings.left_click_toggle_notes")),
+                                 QStringLiteral("toggle_notes"));
+    m_leftClickBehavior->setToolTip(I18n::t(QStringLiteral("settings.left_click_tooltip")));
     m_keepOnShowDesktop = new QCheckBox(I18n::t(QStringLiteral("settings.keep_on_show_desktop")));
     m_keepOnShowDesktop->setToolTip(
         I18n::t(QStringLiteral("settings.keep_on_show_desktop_tooltip")));
@@ -285,6 +321,18 @@ void SettingsTab::buildUi()
     form->addRow(QString(), m_autostart);
     form->addRow(QString(), m_confirmDelete);
     form->addRow(QString(), m_closeToTray);
+    // This label is the longest in the form: wrap it onto two lines. The width
+    // is the minimum that still fits two lines (plus one character of padding),
+    // computed from the live text, so every translation gets its own word
+    // boundaries instead of a fixed pixel value that clips the longer ones.
+    auto *leftClickLabel = new QLabel(I18n::t(QStringLiteral("settings.left_click_behavior")));
+    leftClickLabel->setWordWrap(true);
+    leftClickLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    leftClickLabel->setFixedWidth(
+        widthForLines(leftClickLabel->font(), leftClickLabel->text(), 2)
+        + leftClickLabel->fontMetrics().horizontalAdvance(QLatin1Char('M')));
+    leftClickLabel->setBuddy(m_leftClickBehavior);
+    form->addRow(leftClickLabel, m_leftClickBehavior);
 
     auto *trayRow = new QHBoxLayout;
     trayRow->setContentsMargins(0, 0, 0, 0);
@@ -381,6 +429,7 @@ void SettingsTab::buildUi()
         Storage::instance().setSetting(QStringLiteral("autostart"), m_autostart->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
         Storage::instance().setSetting(QStringLiteral("confirm_delete"), m_confirmDelete->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
         Storage::instance().setSetting(QStringLiteral("close_to_tray"), m_closeToTray->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
+        Storage::instance().setSetting(QStringLiteral("tray_left_click"), m_leftClickBehavior->currentData().toString());
         Storage::instance().setSetting(QStringLiteral("tray_icon"), m_trayIcon->currentData().toString());
         Storage::instance().setSetting(QStringLiteral("keep_on_show_desktop"), m_keepOnShowDesktop->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
         Storage::instance().setSetting(QStringLiteral("snap"), m_snap->isChecked() ? QStringLiteral("1") : QStringLiteral("0"));
@@ -427,6 +476,9 @@ void SettingsTab::buildUi()
     });
     connect(m_closeToTray, &QCheckBox::toggled, this, [save](bool checked) {
         save(QStringLiteral("close_to_tray"), checked ? QStringLiteral("1") : QStringLiteral("0"));
+    });
+    connect(m_leftClickBehavior, &QComboBox::activated, this, [this, save] {
+        save(QStringLiteral("tray_left_click"), m_leftClickBehavior->currentData().toString());
     });
     connect(m_trayIcon, &QComboBox::activated, this, [this, save] {
         save(QStringLiteral("tray_icon"), m_trayIcon->currentData().toString());
@@ -711,6 +763,10 @@ void SettingsTab::loadIntoUi()
     m_autostart->setChecked(Storage::instance().setting(QStringLiteral("autostart"), QStringLiteral("0")) == QLatin1String("1"));
     m_confirmDelete->setChecked(Storage::instance().setting(QStringLiteral("confirm_delete"), QStringLiteral("1")) != QLatin1String("0"));
     m_closeToTray->setChecked(Storage::instance().setting(QStringLiteral("close_to_tray"), QStringLiteral("0")) == QLatin1String("1"));
+    const QString leftClick = Storage::instance().setting(QStringLiteral("tray_left_click"),
+                                                          QStringLiteral("hub"));
+    const int leftClickIndex = m_leftClickBehavior->findData(leftClick);
+    m_leftClickBehavior->setCurrentIndex(leftClickIndex >= 0 ? leftClickIndex : 0);
     const QString trayMode = Storage::instance().setting(QStringLiteral("tray_icon"), UiHelpers::trayIconAuto());
     const int trayIndex = m_trayIcon->findData(trayMode);
     m_trayIcon->setCurrentIndex(trayIndex >= 0 ? trayIndex : 0);

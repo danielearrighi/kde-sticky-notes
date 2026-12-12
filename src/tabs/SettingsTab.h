@@ -59,6 +59,7 @@ private:
     QCheckBox *m_autostart = nullptr;
     QCheckBox *m_confirmDelete = nullptr;
     QCheckBox *m_closeToTray = nullptr;
+    QComboBox *m_leftClickBehavior = nullptr;
     QCheckBox *m_keepOnShowDesktop = nullptr;
     QComboBox *m_trayIcon = nullptr;
     QLabel *m_trayIconPreview = nullptr;

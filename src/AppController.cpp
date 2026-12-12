@@ -568,8 +568,29 @@ void AppController::setupTray()
     m_tray->setContextMenu(menu);
 
     connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
-        if (reason == QSystemTrayIcon::Trigger || reason == QSystemTrayIcon::DoubleClick)
+        if (reason != QSystemTrayIcon::Trigger && reason != QSystemTrayIcon::DoubleClick)
+            return;
+        const bool toggleNotes =
+            Storage::instance().setting(QStringLiteral("tray_left_click"), QStringLiteral("hub"))
+            == QLatin1String("toggle_notes");
+        if (!toggleNotes) {
             showHub();
+            return;
+        }
+        // Only a single click toggles: a double click would otherwise toggle
+        // twice (Trigger, then DoubleClick) and leave the notes as they were.
+        if (reason == QSystemTrayIcon::DoubleClick)
+            return;
+        bool anyVisible = false;
+        for (const Note &n : Storage::instance().notes(false))
+            if (n.visible) {
+                anyVisible = true;
+                break;
+            }
+        if (anyVisible)
+            hideAllNotes();
+        else
+            showAllNotes();
     });
 
     // An update found while the hub was hidden was announced through the tray:
