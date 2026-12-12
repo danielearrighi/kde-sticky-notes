@@ -1,6 +1,7 @@
 #include "InfoTab.h"
 
 #include "I18n.h"
+#include "Logging.h"
 #include "Platform.h"
 #include "Storage.h"
 
@@ -61,6 +62,7 @@ InfoTab::InfoTab(Updater *updater, QWidget *parent)
         {I18n::t(QStringLiteral("info.libs_label")), I18n::t(QStringLiteral("info.libs_value"))},
         {I18n::t(QStringLiteral("info.os_label")), QSysInfo::prettyProductName()},
         {I18n::t(QStringLiteral("info.data_label")), Storage::instance().databasePath()},
+        {I18n::t(QStringLiteral("info.log_label")), Logging::filePath()},
     };
 
     auto *grid = new QTableWidget(rows.size(), 2, this);

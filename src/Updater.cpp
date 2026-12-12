@@ -558,7 +558,7 @@ bool Updater::restartApplication()
         return false;
     if (!QProcess::startDetached(exe, {QStringLiteral("--restart")}))
         return false;
-    QCoreApplication::quit();
+    QCoreApplication::exit(0);
     return true;
 }
 

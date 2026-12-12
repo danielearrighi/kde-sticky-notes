@@ -9,6 +9,7 @@
 #include "AppController.h"
 #include "Appearance.h"
 #include "I18n.h"
+#include "Logging.h"
 #include "Platform.h"
 #include "Storage.h"
 #include "Version.h"
@@ -38,6 +39,12 @@ int main(int argc, char **argv)
                             << QCoreApplication::applicationVersion() << Qt::endl;
         return 0;
     }
+
+    // From here on Qt messages go to stderr and to a small rotated file, so a
+    // user can attach it to a bug report after launching the app normally.
+    Logging::install();
+    qInfo() << "[app] Sticky Notes" << STICKY_NOTES_VERSION << "Qt" << QT_VERSION_STR
+            << "log:" << Logging::filePath();
 
     qWarning() << "[app] QPA platform:" << QGuiApplication::platformName()
                << "screen:" << QGuiApplication::primaryScreen()->geometry();
@@ -81,5 +88,7 @@ int main(int argc, char **argv)
         qWarning() << "[app] cannot start the single-instance server:" << serverError;
 
     controller.start(autostart);
-    return app.exec();
+    const int result = app.exec();
+    qInfo() << "[app] event loop returned:" << result;
+    return result;
 }

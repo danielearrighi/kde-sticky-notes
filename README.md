@@ -261,6 +261,14 @@ rm ~/.local/share/StickyNotes/notes.db
 rm ~/.var/app/io.github.danielearrighi.StickyNotes/data/StickyNotes/notes.db
 ```
 
+### Logs
+
+The app keeps a small log (startup, warnings, quit and crash backtraces) at
+`~/.local/state/StickyNotes/sticky-notes.log`, rotating it to
+`sticky-notes.log.1` once it reaches 1 MB. The Flatpak keeps it inside the
+sandbox at `~/.var/app/io.github.danielearrighi.StickyNotes/.local/state/StickyNotes/sticky-notes.log`.
+Attach that file when reporting a problem.
+
 ---
 
 ## Adding a language

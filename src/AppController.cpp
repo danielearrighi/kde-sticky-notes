@@ -110,10 +110,12 @@ void AppController::start(bool startHidden)
     // saved with a debounce: flush both for every open note right before the
     // app exits (the event loop no longer runs timers after quit()).
     connect(QApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] {
+        qInfo() << "[app] exit requested: flushing" << m_windows.size() << "note(s)";
         for (NoteWindow *w : std::as_const(m_windows)) {
             w->flushPendingSave();
             w->persistScroll();
         }
+        qInfo() << "[app] flush complete";
     });
 
     for (const Note &n : Storage::instance().notes(false))
@@ -455,11 +457,13 @@ void AppController::onQuitRequested()
     // Closing the hub (X) or the "Quit app" button only hides it when the
     // "close to tray" option is on: the tray menu offers the real quit.
     if (closeToTrayEnabled()) {
+        qInfo() << "[app] close requested: hiding the hub to the tray";
         if (m_hub)
             m_hub->hide();
         return;
     }
-    QApplication::quit();
+    qInfo() << "[app] quit requested: stopping";
+    QCoreApplication::exit(0);
 }
 
 void AppController::maybeAutoCheckUpdates()
@@ -564,7 +568,12 @@ void AppController::setupTray()
     menu->addSeparator();
     QAction *quit = menu->addAction(UiHelpers::menuIcon(QStringLiteral("application-exit")),
                                     I18n::t(QStringLiteral("app.quit")));
-    connect(quit, &QAction::triggered, this, [] { QApplication::quit(); });
+    connect(quit, &QAction::triggered, this, [] {
+        qInfo() << "[app] quit requested from the tray";
+        // Unconditional exit: quit() also asks the windows to close, and the
+        // hub's closeEvent is diverted by "close to system tray".
+        QCoreApplication::exit(0);
+    });
     m_tray->setContextMenu(menu);
 
     connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {

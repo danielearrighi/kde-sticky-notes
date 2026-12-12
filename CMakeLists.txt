@@ -26,6 +26,7 @@ qt_add_executable(sticky-notes
     src/Appearance.h      src/Appearance.cpp
     src/Themes.h          src/Themes.cpp
     src/I18n.h            src/I18n.cpp
+    src/Logging.h         src/Logging.cpp
     src/Platform.h
     src/NoteWindow.h      src/NoteWindow.cpp
     src/UiHelpers.h       src/UiHelpers.cpp
@@ -78,6 +79,9 @@ target_link_libraries(sticky-notes PRIVATE
     Qt6::Network
     LayerShellQt::Interface
 )
+
+# Crash logs need function names in backtrace_symbols_fd().
+target_link_options(sticky-notes PRIVATE -rdynamic)
 
 install(TARGETS sticky-notes RUNTIME DESTINATION bin)
 install(FILES scripts/sticky-notes.desktop DESTINATION share/applications)

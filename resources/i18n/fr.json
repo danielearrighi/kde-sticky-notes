@@ -147,6 +147,7 @@
   "info.libs_value": "Qt6 (Core, Gui, Widgets, Sql, Network), LayerShellQt, SQLite",
   "info.os_label": "Système d'exploitation",
   "info.data_label": "Données",
+  "info.log_label": "Fichier journal",
   "info.check_updates": "Rechercher les mises à jour",
   "info.checking_updates": "Recherche de mises à jour…",
   "info.update_available_title": "Mise à jour disponible",

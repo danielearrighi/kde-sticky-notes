@@ -514,7 +514,7 @@ void SettingsTab::buildUi()
         persistAll();
         QProcess::startDetached(QCoreApplication::applicationFilePath(),
                                 {QStringLiteral("--restart")});
-        QCoreApplication::quit();
+        QCoreApplication::exit(0);
     });
 
     connect(m_themeList, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *it) {

@@ -198,6 +198,12 @@ Single target `sticky-notes` built from `src/` (`CMakeLists.txt`). Entry
   `--autostart` launch) and routes the prompt to `InfoTab`, which also owns the
   manual button and the download progress. `STICKY_NOTES_UPDATE_FEED` overrides
   the API URL for local testing.
+- `Logging` (`src/Logging.{h,cpp}`) mirrors Qt messages to stderr and appends
+  them to `$XDG_STATE_HOME/StickyNotes/sticky-notes.log` (rotated to `.1` at
+  1 MB), and writes a backtrace on fatal signals. `main()` installs it after the
+  `--version` early exit. Quit paths use `QCoreApplication::exit(0)` rather than
+  `quit()`, which also asks the windows to close and would be diverted by the
+  hub's close-to-tray handling.
 - The Flatpak (`packaging/io.github.danielearrighi.StickyNotes.yml`,
   `src/Platform.h`) is detected through `/.flatpak-info`. `/app` is read-only,
   so `Updater` reports `Unsupported` and `AppController` skips the daily check;
